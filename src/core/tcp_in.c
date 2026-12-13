@@ -1197,7 +1197,10 @@ tcp_process(struct tcp_pcb *pcb, struct tcp_seg *inseg, struct tcp_input_parsed 
             }
             LWIP_ASSERT("syn_pending != 0", pcb->listener->syn_pending != 0);
             pcb->listener->syn_pending--;
+            pcb->listener->accepts_pending++;
+            LWIP_ASSERT("accepts_pending != 0", pcb->listener->accepts_pending != 0);
             tcp_unlock(pcb->listener);
+            tcp_set_flags(pcb, TF_BACKLOGPEND);
 #endif /* TCP_LISTEN_BACKLOG */
             pcb->state = ESTABLISHED;
             /* Call the accept function. */
