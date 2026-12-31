@@ -827,6 +827,9 @@ tcp_listen_new_conn(struct tcp_pcb_listen *pcb, struct tcp_hdr *tcphdr, struct t
 
 #if LWIP_TCP_PCB_NUM_EXT_ARGS
   if (tcp_ext_arg_invoke_callbacks_passive_open(pcb, npcb) != ERR_OK) {
+#if LWIP_CALLBACK_API || TCP_LISTEN_BACKLOG
+    npcb->listener = NULL;   /* syn_pending is the caller's to undo */
+#endif
     tcp_abandon(npcb, 0);
     return NULL;
   }
@@ -882,6 +885,7 @@ tcp_listen_input(struct tcp_pcb_listen *pcb, struct tcp_hdr *tcphdr, struct tcp_
         tcp_unlock(pcb);
         return NULL;
       }
+      pcb->syn_pending++;   /* undone when the PCB leaves SYN_RCVD */
       tcp_unlock(pcb);
       LWIP_DEBUGF(TCP_DEBUG, ("TCP connection established %"U16_F" -> %"U16_F".\n", tcphdr->src, tcphdr->dest));
       npcb = tcp_listen_new_conn(pcb, tcphdr, tcp_data, ip_data, tcphdr->seqno - 1);
@@ -890,6 +894,10 @@ tcp_listen_input(struct tcp_pcb_listen *pcb, struct tcp_hdr *tcphdr, struct tcp_
         npcb->lastack = npcb->snd_wl2 = tcphdr->ackno - 1;
         npcb->snd_nxt = npcb->snd_lbb = tcphdr->ackno;
         npcb->mss = msstab[mss_idx];
+      } else {
+        tcp_lock(pcb);
+        pcb->syn_pending--;
+        tcp_unlock(pcb);
       }
       return npcb;
     }
